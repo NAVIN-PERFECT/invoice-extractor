@@ -30,18 +30,18 @@ if st.button("Extract Data") and api_key and uploaded_files:
             pdf_bytes = file.read()
 
             # 3. Call the Gemini API with the PDF and force JSON output
-            response = client.models.generate_content(
-                model="gemini-3.8-flash",
-                contents=[
-                    types.Part.from_bytes(data=pdf_bytes, mime_type="application/pdf"),
-                    "Extract the invoice details from this document. If a field is missing, return 'N/A' or 0.0."
-                ],
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=InvoiceData,
-                    temperature=0.0,  # 0.0 keeps extraction factual and consistent
-                ),
-            )
+        for attempt in range(4):
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.8-flash",
+            contents=contents,
+            config=config,
+        )
+        break
+    except Exception:
+        if attempt == 3:
+            raise
+        time.sleep(5)
 
             # Parse the guaranteed JSON into a dictionary
             data = InvoiceData.model_validate_json(response.text).model_dump()
