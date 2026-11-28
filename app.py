@@ -54,6 +54,7 @@ if st.button("Extract Data") and api_key and uploaded_files:
         extracted_rows = [inv.model_dump() for inv in batch.invoices]
 
     df = pd.DataFrame(extracted_rows)
+    df.index = df.index + 1
     st.dataframe(df)
 
     buffer = io.BytesIO()
