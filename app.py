@@ -1,5 +1,5 @@
 import io
-import os
+import time
 import pandas as pd
 import streamlit as st
 from pydantic import BaseModel
@@ -29,19 +29,25 @@ if st.button("Extract Data") and api_key and uploaded_files:
         with st.spinner(f"Reading {file.name}..."):
             pdf_bytes = file.read()
 
-            # 3. Call the Gemini API with the PDF and force JSON output
-        for attempt in range(4):
-    try:
-        response = client.models.generate_content(
-            model="gemini-3.8-flash",
-            contents=contents,
-            config=config,
-        )
-        break
-    except Exception:
-        if attempt == 3:
-            raise
-        time.sleep(5)
+            # 3. Call the Gemini API with auto-retry for 503 busy spikes
+            for attempt in range(4):
+                try:
+                    response = client.models.generate_content(
+                        model="gemini-3.8-flash",
+                        contents=[
+                            types.Part.from_bytes(data=pdf_bytes, mime_type="application/pdf"),
+                            "Extract the invoice details accurately from this PDF.",
+                        ],
+                        config=types.GenerateContentConfig(
+                            response_mime_type="application/json",
+                            response_schema=InvoiceData,
+                        ),
+                    )
+                    break
+                except Exception:
+                    if attempt == 3:
+                        raise
+                    time.sleep(5)
 
             # Parse the guaranteed JSON into a dictionary
             data = InvoiceData.model_validate_json(response.text).model_dump()
